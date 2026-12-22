@@ -32,12 +32,13 @@ Predict customer repeat-purchase probabilities over a configurable horizon (`HOR
 cp .env.example .env
 uv sync --group dev
 uv run pytest
+uv run python scripts/run_phase1.py
 ```
 
 ## Phase Checklist
 
 - [x] **Phase 0:** Clean repository bootstrap, package layout, configuration, and smoke tests
-- [ ] **Phase 1:** Data ingestion, PostgreSQL schema, and leakage-safe temporal feature & target pipeline
+- [x] **Phase 1:** Data ingestion (synthetic + CSV/Parquet), leakage-safe cutoff features, chronological splits, and RFM/LogisticRegression baselines
 - [ ] **Phase 2:** Baseline & GBDT models (LightGBM, XGBoost), Optuna tuning, calibration, and MLflow tracking
 - [ ] **Phase 3:** Business-cost decision engine, expected-profit threshold optimization, and SHAP explainability
 - [ ] **Phase 4:** Monitoring for feature/score drift, calibration health, and realized ROI
