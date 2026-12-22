@@ -8,8 +8,13 @@ from pathlib import Path
 import joblib
 import mlflow
 import numpy as np
+import pandas as pd
 import pytest
 
+from scripts.fetch_real_data import (
+    clean_and_aggregate_online_retail,
+    fetch_and_prepare_online_retail,
+)
 from scripts.run_phase2 import main as run_phase2_main
 from src.data.features import FEATURE_COLUMNS
 from src.data.ingest import generate_synthetic_transactions
@@ -284,3 +289,73 @@ def test_run_phase2_cli_smoke(
     assert "baseline:logistic_regression" in stdout
     assert "gbdt:lightgbm" in stdout
     assert "gbdt:xgboost" in stdout
+
+
+def test_online_retail_cleaning_and_excel_aggregation_offline(tmp_path: Path) -> None:
+    """Verify Online Retail II workbook parsing, dedup, cancellation removal, and order aggregation offline."""
+    sheet1 = pd.DataFrame(
+        [
+            # Valid 2-line order for Customer 13085 (stored as float like Excel)
+            ("536365", "85123A", "ITEM A", 2, "2010-12-01 08:26:00", 10.50, 13085.0, "UK"),
+            ("536365", "71053", "ITEM B", 1, "2010-12-01 08:26:00", 4.00, 13085.0, "UK"),
+            # Cancellation invoice starting with 'C' -> must be dropped
+            ("C536379", "D", "Discount", -1, "2010-12-01 09:41:00", 27.50, 13085.0, "UK"),
+            # Missing Customer ID -> must be dropped
+            ("536414", "22139", "NO CUST", 5, "2010-12-01 11:52:00", 3.00, None, "UK"),
+            # Non-positive price/quantity -> must be dropped
+            ("536415", "22140", "ZERO PRICE", 3, "2010-12-01 12:00:00", 0.0, 14000.0, "UK"),
+        ],
+        columns=[
+            "Invoice",
+            "StockCode",
+            "Description",
+            "Quantity",
+            "InvoiceDate",
+            "Price",
+            "Customer ID",
+            "Country",
+        ],
+    )
+    sheet2 = pd.DataFrame(
+        [
+            # Exact duplicate of sheet1 line (simulates UCI Dec 1-9, 2010 sheet overlap -> deduped!)
+            ("536365", "85123A", "ITEM A", 2, "2010-12-01 08:26:00", 10.50, 13085.0, "UK"),
+            # New valid repeat order for Customer 13085
+            ("536999", "22423", "ITEM C", 3, "2010-12-15 14:10:00", 12.00, 13085.0, "UK"),
+        ],
+        columns=sheet1.columns,
+    )
+
+    raw_xlsx = tmp_path / "online_retail_II.xlsx"
+    with pd.ExcelWriter(raw_xlsx, engine="openpyxl") as writer:
+        sheet1.to_excel(writer, sheet_name="Year 2009-2010", index=False)
+        sheet2.to_excel(writer, sheet_name="Year 2010-2011", index=False)
+
+    out_parquet = tmp_path / "online_retail_ii.parquet"
+    orders, saved_path = fetch_and_prepare_online_retail(
+        raw_path=raw_xlsx,
+        output_path=out_parquet,
+        default_margin_rate=0.35,
+        skip_download=True,
+    )
+
+    assert saved_path == out_parquet and out_parquet.is_file()
+    assert list(orders.columns) == ["customer_id", "order_id", "order_ts", "revenue", "margin_rate"]
+    assert len(orders) == 2
+    assert list(orders["customer_id"]) == ["13085", "13085"]
+    assert list(orders["order_id"]) == ["536365", "536999"]
+    # Order 536365: 2*10.50 + 1*4.00 = 25.00 (cross-sheet duplicate NOT double counted!)
+    assert orders.loc[orders["order_id"] == "536365", "revenue"].iloc[0] == pytest.approx(25.0)
+    # Order 536999: 3*12.00 = 36.00
+    assert orders.loc[orders["order_id"] == "536999", "revenue"].iloc[0] == pytest.approx(36.0)
+    assert (orders["margin_rate"] == 0.35).all()
+
+    # Also verify UnitPrice / InvoiceNo / CustomerID alias support directly
+    aliased_df = pd.DataFrame(
+        [("INV_1", 2, "2024-01-01 10:00:00", 15.0, "C_01")],
+        columns=["InvoiceNo", "Quantity", "InvoiceDate", "UnitPrice", "CustomerID"],
+    )
+    cleaned_alias = clean_and_aggregate_online_retail(aliased_df, default_margin_rate=0.40)
+    assert len(cleaned_alias) == 1
+    assert cleaned_alias.iloc[0]["revenue"] == pytest.approx(30.0)
+    assert cleaned_alias.iloc[0]["margin_rate"] == pytest.approx(0.40)

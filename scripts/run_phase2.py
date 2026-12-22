@@ -156,7 +156,7 @@ def _print_split_summary(splits: ChronologicalSplits) -> None:
 
 def _format_metric_row(label: str, split_name: str, metrics: dict[str, float]) -> str:
     return (
-        f"{label:<32} {split_name:<5} "
+        f"{label:<36} {split_name:<5} "
         f"{metrics['pr_auc']:>8.4f} "
         f"{metrics['roc_auc']:>8.4f} "
         f"{metrics['lift_at_10pct']:>8.2f}x "
@@ -170,7 +170,7 @@ def _format_metric_row(label: str, split_name: str, metrics: dict[str, float]) -
 def _print_calibration_comparison(results: Phase2Results) -> None:
     print("\n=== Uncalibrated vs. Calibrated GBDT Comparison ===")
     header = (
-        f"{'Model / Calibration':<32} {'Split':<5} {'PR-AUC':>8} {'ROC-AUC':>8} "
+        f"{'Model / Calibration':<36} {'Split':<5} {'PR-AUC':>8} {'ROC-AUC':>8} "
         f"{'Lift@10%':>9} {'Lift@20%':>9} {'Brier':>8} {'LogLoss':>8} {'ECE':>8}"
     )
     print(header)
@@ -187,7 +187,7 @@ def _print_calibration_comparison(results: Phase2Results) -> None:
 def _print_overall_comparison(results: Phase2Results) -> None:
     print("\n=== Phase 2 GBDTs vs. Phase 1 Baselines ===")
     header = (
-        f"{'Model':<32} {'Split':<5} {'PR-AUC':>8} {'ROC-AUC':>8} "
+        f"{'Model':<36} {'Split':<5} {'PR-AUC':>8} {'ROC-AUC':>8} "
         f"{'Lift@10%':>9} {'Lift@20%':>9} {'Brier':>8} {'LogLoss':>8} {'ECE':>8}"
     )
     print(header)
