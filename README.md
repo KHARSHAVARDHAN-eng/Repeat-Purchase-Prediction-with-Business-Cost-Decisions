@@ -35,6 +35,7 @@ uv run pytest
 uv run python scripts/run_phase1.py
 uv run python scripts/fetch_real_data.py
 uv run python scripts/run_phase2.py --input data/processed/online_retail_ii.parquet
+uv run python scripts/run_phase3.py
 ```
 
 ## Phase Checklist
@@ -42,6 +43,6 @@ uv run python scripts/run_phase2.py --input data/processed/online_retail_ii.parq
 - [x] **Phase 0:** Clean repository bootstrap, package layout, configuration, and smoke tests
 - [x] **Phase 1:** Data ingestion (synthetic + CSV/Parquet), leakage-safe cutoff features, chronological splits, and RFM/LogisticRegression baselines
 - [x] **Phase 2:** UCI Online Retail II fetcher, GBDT models (LightGBM, XGBoost), Optuna tuning, probability calibration (sigmoid/isotonic + ECE), local artifact manifest, and MLflow tracking
-- [ ] **Phase 3:** Business-cost decision engine, expected-profit threshold optimization, and SHAP explainability
+- [x] **Phase 3:** Business-cost decision engine, threshold sweep & sensitivity analysis, SHAP explainability, and PSI/KS drift + segment monitoring
 - [ ] **Phase 4:** Monitoring for feature/score drift, calibration health, and realized ROI
 - [ ] **Phase 5:** FastAPI inference & decision API with end-to-end tests
