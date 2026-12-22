@@ -1,0 +1,84 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://postgres:postgres@postgres:5432/repeat_purchase}
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-sqlite:///mlflow.db}
+      HORIZON_DAYS: ${HORIZON_DAYS:-30}
+      PHASE2_ARTIFACT_DIR: /app/artifacts/phase2
+      PHASE3_ARTIFACT_DIR: /app/artifacts/phase3
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  streamlit:
+    profiles: ["ui"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        INSTALL_UI: "true"
+    command: ["streamlit", "run", "app/streamlit_app.py", "--server.port=8501", "--server.address=0.0.0.0"]
+    ports:
+      - "8501:8501"
+    environment:
+      API_BASE_URL: http://api:8000
+      PHASE2_ARTIFACT_DIR: /app/artifacts/phase2
+      PHASE3_ARTIFACT_DIR: /app/artifacts/phase3
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+  postgres:
+    profiles: ["infra"]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: repeat_purchase
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d repeat_purchase"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mlflow:
+    profiles: ["infra"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command:
+      [
+        "mlflow",
+        "server",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "5000",
+        "--backend-store-uri",
+        "sqlite:////mlflow/mlflow.db",
+        "--default-artifact-root",
+        "/mlflow/mlartifacts",
+      ]
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+
+volumes:
+  postgres_data:
+  mlflow_data:
