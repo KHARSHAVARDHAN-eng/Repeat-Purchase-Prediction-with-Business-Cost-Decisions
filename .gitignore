@@ -15,6 +15,7 @@ venv/
 .env
 
 # MLflow & local artifacts
+artifacts/
 mlruns/
 mlartifacts/
 mlflow.db
